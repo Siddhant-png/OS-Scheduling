@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EcoCore — Energy-Efficient CPU Scheduler</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,700;1,400;1,600&family=Inconsolata:wght@300;400;500&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- ═══════════════════════ HEADER ═══════════════════════ -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="header-brand">
+        <span class="brand-eyebrow">DVFS · Thermal-Aware · v2.4.1</span>
+        <span class="brand-name">EcoCore</span>
+      </div>
+      <nav class="header-nav">
+        <a href="#simulator" class="nav-link active">Simulator</a>
+        <a href="#algorithm" class="nav-link">Algorithm</a>
+        <a href="#metrics"   class="nav-link">Metrics</a>
+      </nav>
+      <div class="header-status">
+        <span class="status-dot"></span>
+        <span id="system-status">System Idle</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ═══════════════════════ HERO ═════════════════════════ -->
+  <section class="hero">
+    <div class="container hero-inner">
+
+      <!-- Left: copy -->
+      <div class="hero-copy">
+        <p class="hero-kicker">Energy-Efficient CPU Scheduling</p>
+        <h1 class="hero-title">
+          Adaptive scheduling<br>
+          for <em>minimal power use</em>
+        </h1>
+        <p class="hero-description">
+          An intelligent scheduling algorithm that dynamically scales
+          voltage &amp; frequency, routes tasks to cooler cores, and
+          enters deep sleep states — saving up to 60% power on mobile
+          and embedded devices without sacrificing performance.
+        </p>
+
+        <!-- Stat strip -->
+        <div class="hero-stats">
+          <div class="hero-stat">
+            <span class="hero-stat-num" id="h-energy">0</span>
+            <span class="hero-stat-label">% Energy Saved</span>
+          </div>
+          <div class="hero-stat-sep"></div>
+          <div class="hero-stat">
+            <span class="hero-stat-num" id="h-temp">—</span>
+            <span class="hero-stat-label">Peak Temp °C</span>
+          </div>
+          <div class="hero-stat-sep"></div>
+          <div class="hero-stat">
+            <span class="hero-stat-num" id="h-tasks">0</span>
+            <span class="hero-stat-label">Tasks Done</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: CPU die illustration -->
+      <div class="hero-visual">
+        <div class="die-wrapper">
+          <div class="die-label">SoC Die — 8 Cores</div>
+          <div class="die-cores" id="cpu-cores-display"></div>
+          <div class="die-footer">L3 Cache · 8 MB Shared</div>
+        </div>
+        <p class="die-caption">Live core activity updates during simulation</p>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ═══════════════════════ SIMULATOR ════════════════════ -->
+  <section class="section" id="simulator">
+    <div class="container">
+
+      <div class="section-head">
+        <h2 class="section-title">Live Scheduler</h2>
+        <div class="sim-controls">
+          <button class="btn btn-primary" id="btn-start">▶ Run Simulation</button>
+          <button class="btn btn-outline" id="btn-pause">⏸ Pause</button>
+          <button class="btn btn-ghost"   id="btn-reset">↺ Reset</button>
+          <button class="btn btn-green"   id="btn-add-task">+ Add Task</button>
+        </div>
+      </div>
+
+      <!-- Three-column panels -->
+      <div class="sim-panels">
+
+        <!-- Queue -->
+        <div class="sim-panel">
+          <div class="panel-head">Task Queue</div>
+          <div class="task-list" id="task-queue"></div>
+          <div class="queue-legend">
+            <span class="legend-chip rt">Real-time</span>
+            <span class="legend-chip hi">High</span>
+            <span class="legend-chip no">Normal</span>
+            <span class="legend-chip bg">Background</span>
+          </div>
+        </div>
+
+        <!-- Core scheduler -->
+        <div class="sim-panel sim-panel-wide">
+          <div class="panel-head">Core Scheduler</div>
+          <div class="cores-grid" id="cores-grid"></div>
+        </div>
+
+        <!-- DVFS + Power -->
+        <div class="sim-panel">
+          <div class="panel-head">DVFS Control</div>
+          <div class="dvfs-list" id="dvfs-display"></div>
+          <div class="power-budget">
+            <div class="power-label">
+              <span>Power Budget</span>
+              <span class="power-value"><span id="power-used">0</span> / <span id="power-max">15</span> W</span>
+            </div>
+            <div class="power-track"><div class="power-fill" id="power-bar"></div></div>
+          </div>
+        </div>
+
+      </div><!-- /sim-panels -->
+
+      <!-- Gantt timeline -->
+      <div class="gantt-card">
+        <div class="panel-head">
+          Execution Timeline
+          <span class="gantt-clock" id="gantt-time">t = 0 ms</span>
+        </div>
+        <div class="gantt-body">
+          <div class="gantt-y" id="gantt-y"></div>
+          <div class="gantt-scroll">
+            <canvas id="gantt-canvas" height="220"></canvas>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ═══════════════════════ ALGORITHM ════════════════════ -->
+  <section class="section section-tinted" id="algorithm">
+    <div class="container">
+      <h2 class="section-title">How It Works</h2>
+
+      <div class="algo-grid">
+
+        <div class="algo-card">
+          <div class="algo-index">01</div>
+          <div class="algo-icon">⚡</div>
+          <h3 class="algo-heading">DVFS Scaling</h3>
+          <p class="algo-body">Each core independently adjusts voltage &amp; frequency based on workload. Low-priority tasks run at 400 MHz / 0.8 V; critical tasks scale to 3.2 GHz / 1.2 V. Power ∝ C · f · V².</p>
+          <div class="freq-vis">
+            <div class="freq-bar" style="--h:25%" data-label="0.4 GHz"></div>
+            <div class="freq-bar" style="--h:45%" data-label="0.8 GHz"></div>
+            <div class="freq-bar" style="--h:65%" data-label="1.6 GHz"></div>
+            <div class="freq-bar" style="--h:85%" data-label="2.4 GHz"></div>
+            <div class="freq-bar" style="--h:100%" data-label="3.2 GHz"></div>
+          </div>
+        </div>
+
+        <div class="algo-card">
+          <div class="algo-index">02</div>
+          <div class="algo-icon">🌡</div>
+          <h3 class="algo-heading">Thermal-Aware Placement</h3>
+          <p class="algo-body">Tasks are routed away from hot cores. The thermal map is sampled continuously; when any core exceeds 85 °C, tasks migrate to cooler siblings automatically.</p>
+          <div class="thermal-grid">
+            <div class="tc hot">92°</div>
+            <div class="tc warm">71°</div>
+            <div class="tc warm">68°</div>
+            <div class="tc cool">44°</div>
+            <div class="tc cool">38°</div>
+            <div class="tc hot">88°</div>
+            <div class="tc warm">55°</div>
+            <div class="tc cool">42°</div>
+          </div>
+        </div>
+
+        <div class="algo-card">
+          <div class="algo-index">03</div>
+          <div class="algo-icon">⚖</div>
+          <h3 class="algo-heading">Priority Scheduling</h3>
+          <p class="algo-body">A multi-level feedback queue sorts tasks by urgency. Real-time tasks are never preempted; background tasks yield time slices and consume minimal energy.</p>
+          <div class="prio-bars">
+            <div class="prio-row"><span>Real-time</span><div class="prio-track"><div class="prio-fill rt" style="width:100%"></div></div></div>
+            <div class="prio-row"><span>High</span>     <div class="prio-track"><div class="prio-fill hi" style="width:72%"></div></div></div>
+            <div class="prio-row"><span>Normal</span>   <div class="prio-track"><div class="prio-fill no" style="width:48%"></div></div></div>
+            <div class="prio-row"><span>Background</span><div class="prio-track"><div class="prio-fill bg" style="width:20%"></div></div></div>
+          </div>
+        </div>
+
+        <div class="algo-card">
+          <div class="algo-index">04</div>
+          <div class="algo-icon">💤</div>
+          <h3 class="algo-heading">C-State Sleep</h3>
+          <p class="algo-body">Idle cores enter deep sleep (C6), cutting power to near zero. A wakeup-latency predictor picks the optimal sleep depth to avoid sluggish response times.</p>
+          <div class="cstate-vis">
+            <div class="cs-col"><div class="cs-bar" style="height:100%;background:var(--accent2)"></div><span>C0</span><small>Active</small></div>
+            <div class="cs-col"><div class="cs-bar" style="height:60%;background:var(--freq2)"></div><span>C1</span><small>Halt</small></div>
+            <div class="cs-col"><div class="cs-bar" style="height:35%;background:var(--edf)"></div><span>C3</span><small>Sleep</small></div>
+            <div class="cs-col"><div class="cs-bar" style="height:10%;background:var(--accent3)"></div><span>C6</span><small>Deep</small></div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════ METRICS ══════════════════════ -->
+  <section class="section" id="metrics">
+    <div class="container">
+      <h2 class="section-title">Performance Metrics</h2>
+
+      <!-- 4 stat cards -->
+      <div class="metrics-row">
+        <div class="metric-card">
+          <p class="metric-label">Energy Efficiency</p>
+          <p class="metric-value"><span id="m-efficiency">0</span><span class="metric-unit">%</span></p>
+          <canvas id="chart-efficiency"></canvas>
+        </div>
+        <div class="metric-card">
+          <p class="metric-label">Avg CPU Temp</p>
+          <p class="metric-value"><span id="m-temp">36</span><span class="metric-unit">°C</span></p>
+          <canvas id="chart-temp"></canvas>
+        </div>
+        <div class="metric-card">
+          <p class="metric-label">Throughput</p>
+          <p class="metric-value"><span id="m-throughput">0</span><span class="metric-unit">t/s</span></p>
+          <canvas id="chart-throughput"></canvas>
+        </div>
+        <div class="metric-card">
+          <p class="metric-label">Avg Frequency</p>
+          <p class="metric-value"><span id="m-freq">0.4</span><span class="metric-unit">GHz</span></p>
+          <canvas id="chart-freq"></canvas>
+        </div>
+      </div>
+
+      <!-- Wide power chart -->
+      <div class="metric-card metric-wide">
+        <p class="metric-label">Power Consumption — EcoCore vs Full-Frequency Baseline</p>
+        <canvas id="chart-power-compare"></canvas>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ═══════════════════════ FOOTER ═══════════════════════ -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>EcoCore Scheduler · DVFS + Thermal-Aware Algorithm</span>
+      <span>Designed for Mobile &amp; Embedded Systems</span>
+    </div>
+  </footer>
+
+  <script src="scheduler.js"></script>
+  <script src="ui.js"></script>
+  <script src="charts.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>
